@@ -1,0 +1,40 @@
+name: QA - Entity Framework migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wellnesshub-qa-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ProyectoAnalisisyModelado
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+      - name: Install EF Core CLI
+        run: dotnet tool install --global dotnet-ef --version 8.0.31
+      - name: Apply QA migrations
+        env:
+          ConnectionStrings__DefaultConnection: ${{ secrets.QA_CONNECTION_STRING }}
+          ASPNETCORE_ENVIRONMENT: Production
+        run: |
+          if [ -z "$ConnectionStrings__DefaultConnection" ]; then
+            echo "QA_CONNECTION_STRING is missing."
+            exit 1
+          fi
+          dotnet ef database update --configuration Release --no-build --context AppDbContext
